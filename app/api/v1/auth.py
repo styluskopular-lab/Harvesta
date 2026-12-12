@@ -1,3 +1,4 @@
+import secrets
 from datetime import timedelta, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -294,6 +295,9 @@ def delete_my_account(
             status_code=409,
             detail="Withdraw or spend your wallet balance before deleting your account",
         )
+    has_order_history = (
+        db.query(Order.id).filter(Order.buyer_id == user_id).first() is not None
+    )
     db.query(AppReview).filter(AppReview.user_id == user_id).delete(
         synchronize_session=False
     )
@@ -309,7 +313,39 @@ def delete_my_account(
     db.query(FarmTransaction).filter(FarmTransaction.owner_id == user_id).delete(synchronize_session=False)
     db.query(Product).filter(Product.farmer_id == user_id).delete(synchronize_session=False)
     db.query(Farm).filter(Farm.owner_id == user_id).delete(synchronize_session=False)
-    db.query(Order).filter(Order.buyer_id == user_id).delete(synchronize_session=False)
-    db.delete(current_user)
+    if has_order_history:
+        current_user.email = f"deleted-{user_id}@deleted.invalid"
+        current_user.full_name = "Deleted User"
+        current_user.phone = None
+        current_user.hashed_password = get_password_hash(secrets.token_urlsafe(32))
+        current_user.latitude = None
+        current_user.longitude = None
+        current_user.location_name = None
+        current_user.notification_preference = "email"
+        current_user.privacy_consent = False
+        current_user.privacy_consent_at = None
+        current_user.nin = None
+        current_user.date_of_birth = None
+        current_user.district = None
+        current_user.subcounty = None
+        current_user.village = None
+        current_user.next_of_kin_name = None
+        current_user.next_of_kin_contact = None
+        current_user.primary_farm_enterprise = None
+        current_user.farm_size_acres = None
+        current_user.dfa_cooperative_id = None
+        current_user.driving_permit_number = None
+        current_user.driving_permit_class = None
+        current_user.vehicle_type = None
+        current_user.vehicle_plate = None
+        current_user.goods_insurance_status = None
+        current_user.is_active = False
+    else:
+        db.delete(current_user)
     db.commit()
-    return {"detail": "Account and associated records deleted"}
+    detail = (
+        "Account anonymised and deactivated"
+        if has_order_history
+        else "Account and associated records deleted"
+    )
+    return {"detail": detail}
