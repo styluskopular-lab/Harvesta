@@ -115,8 +115,8 @@ with st.sidebar:
     else:
         auth_tab, register_tab = st.tabs(["Sign in", "Create account"])
         with auth_tab:
-            email = st.text_input("Gmail or phone", value="buyer@harvesta.ug", key="login_email")
-            password = st.text_input("Password", type="password", value="buyer123", key="login_password")
+            email = st.text_input("Gmail or phone", key="login_email")
+            password = st.text_input("Password", type="password", key="login_password")
             if st.button("Sign In", use_container_width=True, key="login_button"):
                 if login(email, password):
                     st.switch_page("pages/6_Dashboard.py")
@@ -404,10 +404,7 @@ with st.sidebar:
                         st.error(f"Connection error: {e}")
 
     st.divider()
-    st.markdown("### Demo accounts")
-    st.caption("Buyer: buyer@harvesta.ug")
-    st.caption("Password: buyer123")
-
+  
 # Main content
 st.markdown("""
 <section class="harvesta-hero">
