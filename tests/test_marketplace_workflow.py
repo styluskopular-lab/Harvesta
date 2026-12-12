@@ -9,6 +9,7 @@ from app import main
 from app.core.database import Base, get_db
 from app.core.schema_updates import ensure_workflow_schema
 from app.core.security import create_access_token
+from app.models.order import Order
 from app.models.user import User
 from app.models.notification import NotificationLog
 from app.models.wallet import WalletTransaction
@@ -200,6 +201,30 @@ def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
                 headers=driver_headers,
             )
             assert cannot_accept_twice.status_code == 409
+            with test_sessions() as db:
+                unrelated_buyer = User(
+                    email="unrelated.buyer@gmail.com",
+                    full_name="Unrelated Buyer",
+                    role="buyer",
+                    hashed_password="unused",
+                )
+                db.add(unrelated_buyer)
+                db.flush()
+                unrelated_order = Order(
+                    buyer_id=unrelated_buyer.id,
+                    delivery_address="Unassigned order address",
+                )
+                db.add(unrelated_order)
+                db.commit()
+                db.refresh(unrelated_order)
+                unrelated_order_id = unrelated_order.id
+
+            unauthorized_order_update = client.patch(
+                f"/api/v1/orders/{unrelated_order_id}",
+                headers=driver_headers,
+                json={"notes": "Not assigned to me"},
+            )
+            assert unauthorized_order_update.status_code == 403
 
             cannot_skip_status = client.patch(
                 f"/api/v1/deliveries/{delivery['id']}",
@@ -227,6 +252,14 @@ def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
             assert farmer_orders.status_code == 200
             assert farmer_orders.json()[0]["delivery"]["status"] == "delivered"
             assert farmer_orders.json()[0]["delivery"]["driver_name"] == "Workflow Driver"
+
+            assigned_order_update = client.patch(
+                f"/api/v1/orders/{order_data['id']}",
+                headers=driver_headers,
+                json={"notes": "Driver delivery note"},
+            )
+            assert assigned_order_update.status_code == 200, assigned_order_update.text
+            assert assigned_order_update.json()["notes"] == "Driver delivery note"
 
             incoming_orders = client.get(
                 "/api/v1/orders/incoming",
@@ -275,10 +308,21 @@ def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
                     "next_of_kin_contact": "+256700000004",
                 },
             )
-            assert shop_manager_registration.status_code == 201
-            manager_headers = {
-                "Authorization": f"Bearer {shop_manager_registration.json()['access_token']}"
-            }
+            assert shop_manager_registration.status_code == 400
+            with test_sessions() as db:
+                manager = User(
+                    email="workflow.manager@gmail.com",
+                    full_name="Workflow Manager",
+                    role="shop_manager",
+                    hashed_password="manager-pass",
+                )
+                db.add(manager)
+                db.commit()
+                db.refresh(manager)
+                manager_headers = {
+                    "Authorization": f"Bearer "
+                    f"{create_access_token(data={'sub': str(manager.id), 'role': 'shop_manager'})}"
+                }
             buyer_cannot_confirm_payment = client.patch(
                 f"/api/v1/orders/{order_data['id']}/payment",
                 headers=buyer_headers,

@@ -74,7 +74,7 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         existing_phone = db.query(User).filter(User.phone == user_in.phone.strip()).first()
         if existing_phone:
             raise HTTPException(status_code=400, detail="Phone number already registered")
-    if user_in.role not in {"buyer", "farmer", "driver", "shop_manager"}:
+    if user_in.role not in {"buyer", "farmer", "driver"}:
         raise HTTPException(status_code=400, detail="Invalid account role")
 
     user = User(
