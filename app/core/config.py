@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     DATABASE_URL: str = "sqlite:///./harvesta.db"
+    SEED_DEMO_DATA: bool = False
 
     BACKEND_CORS_ORIGINS: List[str] = [
         "http://localhost:3000",

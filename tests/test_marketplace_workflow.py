@@ -38,6 +38,13 @@ def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
     main.app.dependency_overrides[get_db] = override_get_db
 
     try:
+        monkeypatch.setattr(main.settings, "SEED_DEMO_DATA", False)
+        with TestClient(main.app) as client:
+            marketplace = client.get("/api/v1/products/")
+            assert marketplace.status_code == 200
+            assert marketplace.json() == []
+
+        monkeypatch.setattr(main.settings, "SEED_DEMO_DATA", True)
         with TestClient(main.app) as client:
             marketplace = client.get("/api/v1/products/")
             assert marketplace.status_code == 200

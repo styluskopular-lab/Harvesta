@@ -30,8 +30,9 @@ async def lifespan(app: FastAPI):
     # Startup: create tables
     Base.metadata.create_all(bind=engine)
     ensure_workflow_schema(engine)
-    with SessionLocal() as db:
-        seed_marketplace_if_empty(db)
+    if settings.SEED_DEMO_DATA:
+        with SessionLocal() as db:
+            seed_marketplace_if_empty(db)
     yield
     # Shutdown (if needed)
 
