@@ -408,7 +408,7 @@ with st.sidebar:
 # Main content
 st.markdown("""
 <section class="harvesta-hero">
-  <span class="eyebrow">Buy Uganda · Build Uganda</span>
+  <span class="eyebrow">Seeds of Good Ideas</span>
   <h1>Good food begins in Uganda.</h1>
   <p>Connect with Ugandan farmers, shop locally made produce and follow every delivery.</p>
 </section>

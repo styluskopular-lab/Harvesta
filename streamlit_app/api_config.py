@@ -22,7 +22,12 @@ def normalize_backend_api_url(url: str) -> str:
     if parsed.query or parsed.fragment:
         raise ValueError("Backend API URL cannot include a query or fragment.")
 
-    return urlunsplit(("https", parsed.netloc, parsed.path.rstrip("/"), "", ""))
+    host = parsed.hostname.lower() if parsed.hostname else ""
+    scheme = parsed.scheme.lower()
+    if scheme == "http" and host not in {"localhost", "127.0.0.1"}:
+        scheme = "https"
+
+    return urlunsplit((scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
 
 
 def normalize_api_url(url: str) -> str:
