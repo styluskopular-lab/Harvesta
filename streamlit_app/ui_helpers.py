@@ -1,12 +1,13 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 import os
 from pathlib import Path
 from urllib.parse import quote, urlsplit, urlunsplit
-from zoneinfo import ZoneInfo
 
 import httpx
 import streamlit as st
 from streamlit import config as st_config
+
+UGANDA_TIMEZONE = timezone(timedelta(hours=3), name="Africa/Kampala")
 
 
 @st.cache_data
@@ -153,7 +154,7 @@ def apply_shared_styles() -> None:
 
 
 def uganda_now() -> datetime:
-    return datetime.now(ZoneInfo("Africa/Kampala"))
+    return datetime.now(UGANDA_TIMEZONE)
 
 
 def greeting_for_hour(hour: int) -> str:

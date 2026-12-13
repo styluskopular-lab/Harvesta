@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import streamlit as st
 import httpx
 import sys
@@ -29,13 +30,33 @@ def headers():
 
 st.title("My Farm")
 
+def load_collection(path, request_headers):
+    try:
+        response = httpx.get(f"{API_URL}{path}", headers=request_headers, timeout=10)
+        return response.json() if response.status_code == 200 else []
+    except Exception:
+        return []
+
+
+with ThreadPoolExecutor(max_workers=4) as executor:
+    request_headers = headers()
+    farms_future = executor.submit(load_collection, "/farms/me", request_headers)
+    products_future = executor.submit(
+        load_collection, "/products/farmer/me", request_headers
+    )
+    plots_future = executor.submit(
+        load_collection, "/farm-records/crop-plots", request_headers
+    )
+    livestock_future = executor.submit(
+        load_collection, "/farm-records/livestock", request_headers
+    )
+    farms = farms_future.result()
+    my_products = products_future.result()
+    crop_plots = plots_future.result()
+    livestock = livestock_future.result()
+
 # --- Farms ---
 st.subheader("Your Farms")
-try:
-    r = httpx.get(f"{API_URL}/farms/me", headers=headers(), timeout=10)
-    farms = r.json() if r.status_code == 200 else []
-except Exception:
-    farms = []
 
 if farms:
     for f in farms:
@@ -75,11 +96,6 @@ st.divider()
 
 # --- Products ---
 st.subheader("Your Products")
-try:
-    r = httpx.get(f"{API_URL}/products/farmer/me", headers=headers(), timeout=10)
-    my_products = r.json() if r.status_code == 200 else []
-except Exception:
-    my_products = []
 
 if my_products:
     for p in my_products:
@@ -135,12 +151,6 @@ with st.expander("List a new product"):
 
 st.divider()
 st.subheader("Crop Plots")
-
-try:
-    plot_response = httpx.get(f"{API_URL}/farm-records/crop-plots", headers=headers(), timeout=10)
-    crop_plots = plot_response.json() if plot_response.status_code == 200 else []
-except Exception:
-    crop_plots = []
 
 if crop_plots:
     for plot in crop_plots:
@@ -238,12 +248,6 @@ with st.expander("Add a crop plot"):
 
 st.divider()
 st.subheader("Livestock Reproduction Tracker")
-
-try:
-    livestock_response = httpx.get(f"{API_URL}/farm-records/livestock", headers=headers(), timeout=10)
-    livestock = livestock_response.json() if livestock_response.status_code == 200 else []
-except Exception:
-    livestock = []
 
 breeds = {
     "Cattle": ["Ankole", "Friesian", "Boran", "Crossbred dairy", "Zebu"],

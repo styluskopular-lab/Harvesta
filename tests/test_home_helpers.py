@@ -36,8 +36,26 @@ def test_holiday_messages_are_limited_to_configured_dates():
 
 def test_home_clock_uses_uganda_timezone():
     local_now = uganda_now()
-    assert local_now.tzinfo.key == "Africa/Kampala"
+    assert local_now.tzname() == "Africa/Kampala"
     assert local_now.utcoffset() == timedelta(hours=3)
+
+
+def test_home_clock_is_read_again_each_time(monkeypatch):
+    from datetime import datetime
+
+    from streamlit_app import ui_helpers
+
+    hours = iter((5, 6))
+
+    class AdvancingClock:
+        @classmethod
+        def now(cls, tz):
+            return datetime(2026, 12, 14, next(hours), tzinfo=tz)
+
+    monkeypatch.setattr(ui_helpers, "datetime", AdvancingClock)
+
+    assert ui_helpers.uganda_now().hour == 5
+    assert ui_helpers.uganda_now().hour == 6
 
 
 def test_contact_links_hide_blank_values_and_normalize_configured_values():
