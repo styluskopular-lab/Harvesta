@@ -337,18 +337,11 @@ def update_order(
     order_id: int,
     order_in: OrderUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("admin", "driver", "shop_manager")),
+    current_user: User = Depends(require_roles("admin", "shop_manager")),
 ):
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-    if current_user.role == "driver":
-        delivery = order.delivery
-        assigned_driver_id = delivery.driver_id if delivery else None
-        if delivery and not assigned_driver_id and delivery.van:
-            assigned_driver_id = delivery.van.driver_id
-        if assigned_driver_id != current_user.id:
-            raise HTTPException(status_code=403, detail="This order is assigned to another driver")
 
     update_data = order_in.model_dump(exclude_unset=True)
     for field, value in update_data.items():
