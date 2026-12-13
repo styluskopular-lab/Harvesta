@@ -17,6 +17,7 @@ try:
         holiday_message,
         render_notification_center,
         render_share_links,
+        render_contact_links,
         uganda_now,
     )
 except ImportError:
@@ -28,6 +29,7 @@ except ImportError:
         holiday_message,
         render_notification_center,
         render_share_links,
+        render_contact_links,
         uganda_now,
     )
 
@@ -565,6 +567,18 @@ for question, answer in faqs:
 
 st.subheader("Share Harvesta")
 render_share_links()
+
+st.subheader("About")
+st.write(
+    "Harvesta is a Uganda-focused marketplace and farm-management app. "
+    "It supports produce listings, orders and deliveries, farm records, weather forecasts, "
+    "wallet records, notifications and veterinary provider bookings."
+)
+st.caption("Draft, pending legal review")
+st.page_link("pages/8_Privacy.py", label="Terms and About")
+
+st.subheader("Contact Us")
+render_contact_links()
 
 st.markdown("---")
 st.caption("Harvesta · Farm-to-table services in Uganda")

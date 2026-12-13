@@ -5,6 +5,7 @@ import pytest
 from streamlit_app.ui_helpers import (
     greeting_for_hour,
     holiday_message,
+    normalize_contact_links,
     uganda_now,
 )
 
@@ -33,3 +34,15 @@ def test_holiday_messages_are_limited_to_configured_dates():
 
 def test_home_clock_uses_uganda_timezone():
     assert uganda_now().utcoffset() == timedelta(hours=3)
+
+
+def test_contact_links_hide_blank_values_and_normalize_configured_values():
+    links = normalize_contact_links(
+        whatsapp="+256 700 000 000",
+        x_link="",
+        instagram="@harvesta",
+    )
+
+    assert links["WhatsApp"] == "https://wa.me/256700000000"
+    assert links["X"] == ""
+    assert links["Instagram"] == "https://instagram.com/harvesta"

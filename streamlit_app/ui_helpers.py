@@ -1,4 +1,5 @@
 from datetime import date, datetime
+import os
 from pathlib import Path
 from urllib.parse import quote, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
@@ -185,3 +186,65 @@ def render_share_links() -> None:
     x_share.link_button("Share on X", x_url, use_container_width=True)
     st.caption("Copy the link:")
     st.code(app_url, language=None)
+
+
+def normalize_contact_links(
+    whatsapp: str = "",
+    x_link: str = "",
+    instagram: str = "",
+) -> dict[str, str]:
+    whatsapp = whatsapp.strip()
+    x_link = x_link.strip()
+    instagram = instagram.strip()
+
+    if whatsapp:
+        if whatsapp.lower().startswith(("http://", "https://")):
+            whatsapp = whatsapp
+        elif whatsapp.lower().startswith("wa.me/"):
+            whatsapp = f"https://{whatsapp}"
+        else:
+            digits = "".join(character for character in whatsapp if character.isdigit())
+            whatsapp = f"https://wa.me/{digits}" if digits else ""
+
+    if x_link and not x_link.lower().startswith(("http://", "https://")):
+        x_link = f"https://x.com/{x_link.lstrip('@')}"
+
+    if instagram and not instagram.lower().startswith(("http://", "https://")):
+        instagram = f"https://instagram.com/{instagram.lstrip('@').strip('/')}"
+
+    return {
+        "WhatsApp": whatsapp,
+        "X": x_link,
+        "Instagram": instagram,
+    }
+
+
+def get_contact_links() -> dict[str, str]:
+    def configured_value(primary: str, fallback: str) -> str:
+        value = os.getenv(primary, "").strip()
+        if not value:
+            value = os.getenv(fallback, "").strip()
+        if not value:
+            try:
+                value = str(st.secrets.get(primary) or st.secrets.get(fallback) or "").strip()
+            except Exception:
+                value = ""
+        return value
+
+    whatsapp = configured_value("HARVESTA_WHATSAPP", "CONTACT_WHATSAPP")
+    x_link = configured_value("HARVESTA_X_URL", "CONTACT_X_URL")
+    instagram = configured_value("HARVESTA_INSTAGRAM_URL", "CONTACT_INSTAGRAM_URL")
+    return normalize_contact_links(whatsapp, x_link, instagram)
+
+
+def render_contact_links() -> None:
+    links = get_contact_links()
+    active_links = [(label, url) for label, url in links.items() if url]
+    if not active_links:
+        st.caption("No public contact links are configured.")
+        return
+
+    columns = st.columns(len(active_links))
+    for column, (label, url) in zip(columns, active_links):
+        with column:
+            st.link_button(f"Chat on {label}" if label == "WhatsApp" else f"{label}", url, use_container_width=True)
