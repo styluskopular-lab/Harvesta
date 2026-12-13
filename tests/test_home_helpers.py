@@ -13,8 +13,8 @@ from streamlit_app.ui_helpers import (
 @pytest.mark.parametrize(
     ("hour", "expected"),
     [
-        (0, "Good evening"),
-        (4, "Good evening"),
+        (0, "Good morning"),
+        (4, "Good morning"),
         (5, "Good morning"),
         (11, "Good morning"),
         (12, "Good afternoon"),

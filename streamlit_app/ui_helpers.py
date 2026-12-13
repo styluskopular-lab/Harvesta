@@ -158,7 +158,7 @@ def uganda_now() -> datetime:
 
 
 def greeting_for_hour(hour: int) -> str:
-    if 5 <= hour < 12:
+    if 0 <= hour < 12:
         return "Good morning"
     if 12 <= hour < 17:
         return "Good afternoon"
