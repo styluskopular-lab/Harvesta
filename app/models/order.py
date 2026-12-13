@@ -35,6 +35,8 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String(20), default=OrderStatus.PENDING.value)
     total_amount: Mapped[float] = mapped_column(Float, default=0.0)
     delivery_address: Mapped[str] = mapped_column(Text, nullable=False)
+    delivery_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    delivery_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     payment_method: Mapped[str] = mapped_column(
         String(30), default=PaymentMethod.CASH_ON_DELIVERY.value, nullable=False

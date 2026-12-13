@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from app.core.config import settings
@@ -44,6 +46,9 @@ app = FastAPI(
     lifespan=lifespan,
     redirect_slashes=False,
 )
+
+Path("static/profile_pictures").mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # CORS
 app.add_middleware(

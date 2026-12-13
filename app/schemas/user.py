@@ -19,6 +19,7 @@ class UserBase(BaseModel):
     district: Optional[str] = None
     subcounty: Optional[str] = None
     village: Optional[str] = None
+    profile_picture_url: Optional[str] = None
     next_of_kin_name: Optional[str] = None
     next_of_kin_contact: Optional[str] = None
     primary_farm_enterprise: Optional[str] = None
@@ -34,13 +35,11 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     password: str = Field(..., min_length=6)
     privacy_consent: bool = Field(..., description="User consent to privacy policy")
-    nin: str = Field(..., min_length=14, max_length=14)
+    nin: Optional[str] = None
     date_of_birth: date
     district: str = Field(..., min_length=2)
     subcounty: Optional[str] = Field(default=None)
-    village: str = Field(..., min_length=2)
-    next_of_kin_name: str = Field(..., min_length=2)
-    next_of_kin_contact: str = Field(..., min_length=6)
+    village: Optional[str] = Field(default=None)
     primary_farm_enterprise: Optional[str] = None
     farm_size_acres: Optional[float] = Field(default=None, ge=0)
     dfa_cooperative_id: Optional[str] = None

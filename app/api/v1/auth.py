@@ -1,6 +1,10 @@
 import secrets
 from datetime import timedelta, datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from pathlib import Path
+import io
+import secrets
+from PIL import Image, UnidentifiedImageError
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -40,18 +44,22 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 def register(user_in: UserCreate, db: Session = Depends(get_db)):
     if not user_in.privacy_consent:
         raise HTTPException(status_code=400, detail="Privacy Policy and Terms of Use consent is required")
-    nin = user_in.nin.strip().upper()
-    if not (nin[:2] in {"CM", "CF"} and len(nin) == 14 and nin.isalnum()):
-        raise HTTPException(status_code=400, detail="NIN must be a 14-character NIRA format beginning with CM or CF")
+    nin = user_in.nin.strip().upper() if user_in.nin else None
+    if user_in.role in {"farmer", "driver"}:
+        if not nin:
+            raise HTTPException(status_code=400, detail="NIN is required for farmers and drivers")
+        if not (nin[:2] in {"CM", "CF"} and len(nin) == 14 and nin.isalnum()):
+            raise HTTPException(status_code=400, detail="NIN must be a 14-character NIRA format beginning with CM or CF")
     today = datetime.now(timezone.utc).date()
     age = today.year - user_in.date_of_birth.year - (
         (today.month, today.day) < (user_in.date_of_birth.month, user_in.date_of_birth.day)
     )
     if age < 18:
         raise HTTPException(status_code=400, detail="You must be at least 18 years old")
-    existing_nin = db.query(User).filter(User.nin == nin).first()
-    if existing_nin:
-        raise HTTPException(status_code=400, detail="NIN already registered")
+    if nin:
+        existing_nin = db.query(User).filter(User.nin == nin).first()
+        if existing_nin:
+            raise HTTPException(status_code=400, detail="NIN already registered")
     if user_in.role == "farmer" and not user_in.primary_farm_enterprise:
         raise HTTPException(status_code=400, detail="Primary farm enterprise is required for farmers")
     if user_in.role == "driver":
@@ -64,6 +72,8 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         ]
         if any(not value for value in required_driver_fields):
             raise HTTPException(status_code=400, detail="Complete permit, vehicle, plate and insurance details are required for drivers")
+        if user_in.driving_permit_class not in {"B", "C1", "CM", "C", "D"}:
+            raise HTTPException(status_code=400, detail="Driving permit class must be B, C1, CM, C, or D")
     normalized_email = str(user_in.email).strip().lower()
     if not normalized_email.endswith("@gmail.com"):
         raise HTTPException(status_code=400, detail="Please use a Gmail address")
@@ -186,6 +196,35 @@ def read_users_me(current_user: User = Depends(get_current_user)):
     return current_user
 
 
+@router.post("/me/profile-picture", response_model=UserRead)
+async def upload_profile_picture(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    content_type = (file.content_type or "").lower()
+    if content_type not in {"image/jpeg", "image/png"}:
+        raise HTTPException(status_code=400, detail="Profile picture must be a JPG or PNG image")
+    data = await file.read()
+    if len(data) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Profile picture must be 2 MB or smaller")
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.verify()
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(status_code=400, detail="Invalid JPG or PNG image")
+
+    upload_dir = Path("static") / "profile_pictures"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    extension = ".png" if content_type == "image/png" else ".jpg"
+    filename = f"user-{current_user.id}-{secrets.token_hex(8)}{extension}"
+    (upload_dir / filename).write_bytes(data)
+    current_user.profile_picture_url = f"/static/profile_pictures/{filename}"
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
 @router.patch("/me", response_model=UserRead)
 def update_users_me(
     user_in: UserUpdate,
@@ -231,6 +270,7 @@ def export_my_data(
             "vehicle_type": current_user.vehicle_type,
             "vehicle_plate": current_user.vehicle_plate,
             "goods_insurance_status": current_user.goods_insurance_status,
+            "profile_picture_url": current_user.profile_picture_url,
             "privacy_consent": current_user.privacy_consent,
             "privacy_consent_at": current_user.privacy_consent_at,
         },

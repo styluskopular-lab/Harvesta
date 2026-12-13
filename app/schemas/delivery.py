@@ -60,6 +60,9 @@ class DeliveryRead(DeliveryBase):
     estimated_fee_ugx: int
     pickup_district: str
     delivery_district: str
+    delivery_address: str
+    delivery_latitude: Optional[float] = None
+    delivery_longitude: Optional[float] = None
     items: List[DeliveryItemRead]
     payment_method: str
     payment_status: str

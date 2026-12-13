@@ -236,10 +236,13 @@ with st.sidebar:
                 dob = st.date_input("Date of Birth", value=date(2000, 1, 1), key="register_dob")
                 district = st.text_input("District", placeholder="Mukono", key="register_district")
                 subcounty = st.text_input("Sub-county / Parish (Optional)", placeholder="Mukono Central", key="register_subcounty")
-                village = st.text_input("Village", placeholder="Ntawo", key="register_village")
+                village = st.text_input("Village (Optional)", placeholder="Ntawo", key="register_village")
                 location_name = f"{district.strip()}, {subcounty.strip()}, {village.strip()}".strip(", ")
-                next_of_kin_name = st.text_input("Next of Kin Name", key="register_kin_name")
-                next_of_kin_contact = st.text_input("Next of Kin Contact", placeholder="+256700000000", key="register_kin_contact")
+                profile_picture = st.file_uploader(
+                    "Profile picture (Optional, JPG or PNG, max 2 MB)",
+                    type=["jpg", "jpeg", "png"],
+                    key="register_profile_picture",
+                )
                 reg_password = st.text_input("Password", type="password", key="register_password")
                 role_label = st.selectbox(
                     "Role",
@@ -276,7 +279,12 @@ with st.sidebar:
                     )
                 if role == "driver":
                     driving_permit_number = st.text_input("Uganda Driving Permit Number", key="register_permit_number")
-                    driving_permit_class = st.text_input("Driving Permit Class", placeholder="B, C1, CM, C, D", key="register_permit_class")
+                    driving_permit_class = st.radio(
+                        "Driving Permit Class",
+                        ["B", "C1", "CM", "C", "D"],
+                        horizontal=True,
+                        key="register_permit_class",
+                    )
                     vehicle_type = st.selectbox(
                         "Vehicle Type",
                         ["Boda Boda", "Pickup/Van", "Lorry/Truck"],
@@ -309,7 +317,7 @@ with st.sidebar:
                 if len(full_name.strip()) < 2:
                     errors.append("Enter your full name.")
                 nin_normalized = nin.strip().upper()
-                if not re.fullmatch(r"(CM|CF)[A-Z0-9]{12}", nin_normalized):
+                if role in {"farmer", "driver"} and not re.fullmatch(r"(CM|CF)[A-Z0-9]{12}", nin_normalized):
                     errors.append("NIN must be 14 characters and begin with CM or CF.")
                 today = date.today()
                 age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
@@ -319,10 +327,12 @@ with st.sidebar:
                     errors.append("Enter a valid local phone number.")
                 if not re.fullmatch(r"[A-Za-z0-9._%+-]+@gmail\.com", reg_email.strip(), re.IGNORECASE):
                     errors.append("Enter a valid Gmail address.")
-                if len(district.strip()) < 2 or len(village.strip()) < 2:
-                    errors.append("Enter district and village.")
-                if len(next_of_kin_name.strip()) < 2 or len(next_of_kin_contact.strip()) < 6:
-                    errors.append("Enter Next of Kin name and contact.")
+                if len(district.strip()) < 2:
+                    errors.append("Enter district.")
+                if village.strip() and len(village.strip()) < 2:
+                    errors.append("Village must contain at least 2 characters.")
+                if profile_picture is not None and profile_picture.size > 2 * 1024 * 1024:
+                    errors.append("Profile picture must be 2 MB or smaller.")
                 if len(reg_password) < 6:
                     errors.append("Password must contain at least 6 characters.")
                 if not consent:
@@ -358,13 +368,11 @@ with st.sidebar:
                                 }[notification_label],
                                 "password": reg_password,
                                 "privacy_consent": consent,
-                                "nin": nin_normalized,
+                                "nin": nin_normalized if role in {"farmer", "driver"} else None,
                                 "date_of_birth": str(dob),
                                 "district": district,
                                 "subcounty": subcounty,
-                                "village": village,
-                                "next_of_kin_name": next_of_kin_name,
-                                "next_of_kin_contact": next_of_kin_contact,
+                                "village": village or None,
                                 "primary_farm_enterprise": primary_farm_enterprise,
                                 "farm_size_acres": farm_size_acres,
                                 "dfa_cooperative_id": dfa_cooperative_id or None,
@@ -379,6 +387,17 @@ with st.sidebar:
                         if response.status_code == 201:
                             account = response.json()
                             st.session_state.token = account["access_token"]
+                            if profile_picture is not None:
+                                upload_response = httpx.post(
+                                    f"{API_URL}/auth/me/profile-picture",
+                                    headers={"Authorization": f"Bearer {account['access_token']}"},
+                                    files={"file": (profile_picture.name, profile_picture.getvalue(), profile_picture.type)},
+                                    timeout=15,
+                                )
+                                if upload_response.status_code == 200:
+                                    account = upload_response.json()
+                                else:
+                                    st.warning(upload_response.json().get("detail", "Profile picture could not be uploaded."))
                             st.session_state.user = {
                                 "id": account["id"],
                                 "email": account["email"],
@@ -390,6 +409,7 @@ with st.sidebar:
                                 "district": account.get("district"),
                                 "subcounty": account.get("subcounty"),
                                 "village": account.get("village"),
+                                "profile_picture_url": account.get("profile_picture_url"),
                                 "is_active": account["is_active"],
                                 "created_at": account["created_at"],
                                 "privacy_consent": True,

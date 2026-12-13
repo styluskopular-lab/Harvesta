@@ -35,3 +35,5 @@ alembic/versions/*.pyc
 dist/
 build/
 *.egg-info/
+
+static/profile_pictures/

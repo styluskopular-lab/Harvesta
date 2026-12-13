@@ -117,6 +117,23 @@ else:
     st.markdown(f"### Total: **UGX {total:,.0f}**")
 
     address = st.text_input("Delivery Address", placeholder="e.g. Nakawa, Kampala, Uganda")
+    coords_col1, coords_col2 = st.columns(2)
+    with coords_col1:
+        latitude_text = st.text_input("Delivery latitude (optional)", placeholder="0.3476")
+    with coords_col2:
+        longitude_text = st.text_input("Delivery longitude (optional)", placeholder="32.5825")
+    delivery_latitude = None
+    delivery_longitude = None
+    if latitude_text.strip() or longitude_text.strip():
+        try:
+            delivery_latitude = float(latitude_text)
+            delivery_longitude = float(longitude_text)
+            if not (-90 <= delivery_latitude <= 90 and -180 <= delivery_longitude <= 180):
+                raise ValueError
+        except ValueError:
+            st.error("Enter a valid latitude and longitude, or leave both blank.")
+            delivery_latitude = None
+            delivery_longitude = None
     notes = st.text_area("Notes (optional)")
     payment_method_labels = {
         "Cash on Delivery": "cash_on_delivery",
@@ -208,12 +225,18 @@ else:
                 st.error("Only buyer accounts can place orders.")
             elif not address:
                 st.error("Please enter a delivery address.")
+            elif (latitude_text.strip() or longitude_text.strip()) and (
+                delivery_latitude is None or delivery_longitude is None
+            ):
+                st.error("Enter both delivery coordinates, or leave both blank.")
             elif order_quote is None:
                 st.error("Checkout fees must be confirmed before placing this order.")
             else:
                 payload = {
                     "items": [{"product_id": i["product_id"], "quantity": i["quantity"]} for i in st.session_state.cart],
                     "delivery_address": address,
+                    "delivery_latitude": delivery_latitude,
+                    "delivery_longitude": delivery_longitude,
                     "notes": notes or None,
                     "payment_method": payment_method_labels[payment_method],
                     "payment_reference": payment_reference or None,

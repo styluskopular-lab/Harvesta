@@ -86,6 +86,9 @@ def _delivery_payload(delivery: Delivery) -> dict:
         else "District unavailable",
         "delivery_district": (buyer.district if buyer else None)
         or address_district,
+        "delivery_address": order.delivery_address,
+        "delivery_latitude": order.delivery_latitude,
+        "delivery_longitude": order.delivery_longitude,
         "items": item_rows,
         "payment_method": order.payment_method,
         "payment_status": order.payment_status,

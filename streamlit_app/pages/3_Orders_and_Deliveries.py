@@ -120,6 +120,22 @@ def render_payment(order, widget_key=None, allow_confirmation=True):
 def render_driver_details(delivery):
     st.write(f"**Pickup district:** {delivery['pickup_district']}")
     st.write(f"**Delivery district:** {delivery['delivery_district']}")
+    delivery_address = delivery.get("delivery_address")
+    if delivery_address:
+        st.write(f"**Delivery address:** {delivery_address}")
+    latitude = delivery.get("delivery_latitude")
+    longitude = delivery.get("delivery_longitude")
+    if latitude is not None and longitude is not None:
+        st.map(
+            [{"lat": float(latitude), "lon": float(longitude)}],
+            zoom=13,
+            use_container_width=True,
+        )
+        st.link_button(
+            "Open in Google Maps",
+            f"https://www.google.com/maps?q={float(latitude)},{float(longitude)}",
+            use_container_width=True,
+        )
     st.write("**Produce:**")
     for item in delivery.get("items", []):
         st.write(

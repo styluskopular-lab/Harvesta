@@ -15,6 +15,82 @@ from app.models.notification import NotificationLog
 from app.models.wallet import WalletTransaction
 from app.services.marketplace_seed import seed_marketplace_if_empty
 from sqlalchemy import inspect
+from PIL import Image
+import io
+
+
+def test_buyer_registration_and_profile_picture_with_optional_village(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    test_sessions = sessionmaker(autoflush=False, autocommit=False, bind=engine)
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(main, "SessionLocal", test_sessions)
+
+    def override_get_db():
+        db = test_sessions()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    main.app.dependency_overrides[get_db] = override_get_db
+
+    try:
+        with TestClient(main.app) as client:
+            buyer = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "newbuyer@gmail.com",
+                    "full_name": "New Buyer",
+                    "phone": "+256700111222",
+                    "password": "buyer123",
+                    "role": "buyer",
+                    "date_of_birth": "2000-01-01",
+                    "district": "Kampala",
+                    "privacy_consent": True,
+                },
+            )
+            assert buyer.status_code == 201
+            assert buyer.json()["nin"] is None
+            assert buyer.json()["village"] is None
+
+            farmer = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "newfarmer@gmail.com",
+                    "full_name": "New Farmer",
+                    "password": "farmer123",
+                    "role": "farmer",
+                    "date_of_birth": "2000-01-01",
+                    "district": "Mukono",
+                    "privacy_consent": True,
+                    "primary_farm_enterprise": "Crops",
+                },
+            )
+            assert farmer.status_code == 400
+
+            token = buyer.json()["access_token"]
+            image_bytes = io.BytesIO()
+            Image.new("RGB", (2, 2), "green").save(image_bytes, format="PNG")
+            profile = client.post(
+                "/api/v1/auth/me/profile-picture",
+                headers={"Authorization": f"Bearer {token}"},
+                files={
+                    "file": (
+                        "avatar.png",
+                        image_bytes.getvalue(),
+                        "image/png",
+                    )
+                },
+            )
+            assert profile.status_code == 200
+    finally:
+        main.app.dependency_overrides.clear()
 
 
 def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):

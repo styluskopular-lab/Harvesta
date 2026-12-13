@@ -4,11 +4,14 @@ from sqlalchemy import Engine, inspect, text
 _ADDITIVE_COLUMNS = {
     "users": {
         "notification_preference": "VARCHAR(10) NOT NULL DEFAULT 'email'",
+        "profile_picture_url": "VARCHAR(500)",
     },
     "orders": {
         "payment_method": "VARCHAR(30) NOT NULL DEFAULT 'cash_on_delivery'",
         "payment_status": "VARCHAR(20) NOT NULL DEFAULT 'pending'",
         "payment_reference": "VARCHAR(100)",
+        "delivery_latitude": "FLOAT",
+        "delivery_longitude": "FLOAT",
     },
     "deliveries": {
         "driver_id": "INTEGER REFERENCES users(id)",

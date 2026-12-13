@@ -35,6 +35,31 @@ st.title("Account Settings")
 user = st.session_state.get("user") or {}
 st.write(f"Signed in as **{user.get('full_name', 'Harvesta user')}**")
 
+st.subheader("Profile picture")
+profile_url = user.get("profile_picture_url")
+if profile_url:
+    st.image(f"{API_URL}{profile_url}", width=160)
+profile_picture = st.file_uploader(
+    "Upload JPG or PNG (max 2 MB)",
+    type=["jpg", "jpeg", "png"],
+    key="account_profile_picture",
+)
+if st.button("Save profile picture") and profile_picture is not None:
+    try:
+        response = httpx.post(
+            f"{API_URL}/auth/me/profile-picture",
+            headers=headers,
+            files={"file": (profile_picture.name, profile_picture.getvalue(), profile_picture.type)},
+            timeout=15,
+        )
+        if response.status_code == 200:
+            st.session_state.user = response.json()
+            st.success("Profile picture saved.")
+            st.rerun()
+        st.error(response.json().get("detail", "Could not save profile picture."))
+    except httpx.HTTPError as exc:
+        st.error(f"Could not save profile picture: {exc}")
+
 st.subheader("Notification preferences")
 notification_options = {
     "Email": "email",

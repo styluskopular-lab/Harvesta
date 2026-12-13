@@ -36,6 +36,7 @@ class User(Base):
     district: Mapped[str | None] = mapped_column(String(100), nullable=True)
     subcounty: Mapped[str | None] = mapped_column(String(100), nullable=True)
     village: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    profile_picture_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     next_of_kin_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     next_of_kin_contact: Mapped[str | None] = mapped_column(String(30), nullable=True)
     primary_farm_enterprise: Mapped[str | None] = mapped_column(String(30), nullable=True)

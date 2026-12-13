@@ -23,6 +23,8 @@ class OrderItemRead(BaseModel):
 class OrderCreate(BaseModel):
     items: List[OrderItemCreate]
     delivery_address: str
+    delivery_latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    delivery_longitude: Optional[float] = Field(default=None, ge=-180, le=180)
     notes: Optional[str] = None
     payment_method: Literal[
         "wallet",
@@ -60,6 +62,8 @@ class OrderRead(BaseModel):
     status: str
     total_amount: float
     delivery_address: str
+    delivery_latitude: Optional[float] = None
+    delivery_longitude: Optional[float] = None
     notes: Optional[str] = None
     payment_method: str
     payment_status: str
