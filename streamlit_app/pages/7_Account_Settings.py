@@ -12,8 +12,10 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
 
 try:
     from streamlit_app.api_config import sidebar_api_url
+    from streamlit_app.ui_helpers import apply_shared_styles
 except ImportError:
     from api_config import sidebar_api_url
+    from ui_helpers import apply_shared_styles
 
 st.set_page_config(
     page_title="Account Settings | Harvesta",
@@ -21,9 +23,7 @@ st.set_page_config(
     layout="wide",
 )
 
-css_path = Path(__file__).parents[1] / "styles.css"
-if css_path.exists():
-    st.markdown(f"<style>{css_path.read_text()}</style>", unsafe_allow_html=True)
+apply_shared_styles()
 
 API_URL = sidebar_api_url()
 if not st.session_state.get("token"):
@@ -34,6 +34,53 @@ headers = {"Authorization": f"Bearer {st.session_state.token}"}
 st.title("Account Settings")
 user = st.session_state.get("user") or {}
 st.write(f"Signed in as **{user.get('full_name', 'Harvesta user')}**")
+
+st.subheader("App rating")
+try:
+    rating_status_response = httpx.get(
+        f"{API_URL}/reviews/prompt", headers=headers, timeout=10
+    )
+    rating_status = rating_status_response.json() if rating_status_response.status_code == 200 else {}
+except httpx.HTTPError as exc:
+    rating_status = {}
+    st.error(f"Could not load rating status: {exc}")
+preview_rating = st.checkbox(
+    "Preview 1-Week Rating Prompt",
+    key=f"preview_one_week_rating_{user.get('id')}",
+)
+if rating_status.get("submitted"):
+    st.success("Thank you — your Harvesta rating has been submitted.")
+elif rating_status.get("eligible") or preview_rating:
+    st.markdown("#### How is Harvesta working for you?")
+    rating = st.select_slider(
+        "Rate Harvesta",
+        options=[1, 2, 3, 4, 5],
+        value=5,
+        key=f"settings_review_rating_{user.get('id')}",
+    )
+    review_comments = st.text_area(
+        "Optional comments",
+        key=f"app_review_comments_{user.get('id')}",
+    )
+    if st.button("Submit rating", key=f"settings_submit_review_{user.get('id')}"):
+        try:
+            review_response = httpx.post(
+                f"{API_URL}/reviews/",
+                json={"rating": rating, "comments": review_comments or None},
+                headers=headers,
+                timeout=10,
+            )
+            if review_response.status_code == 201:
+                st.success("Thank you for sharing your feedback.")
+                st.rerun()
+            st.error(review_response.json().get("detail", "Could not submit rating."))
+        except httpx.HTTPError as exc:
+            st.error(f"Could not submit rating: {exc}")
+else:
+    st.caption(
+        f"Your account is {rating_status.get('account_age_days', 0)} days old. "
+        "The rating prompt becomes available after one week."
+    )
 
 st.subheader("Profile picture")
 profile_url = user.get("profile_picture_url")
@@ -313,54 +360,6 @@ if user.get("role") == "admin":
             st.error(pending_response.json().get("detail", "Could not load pending requests."))
     except httpx.HTTPError as exc:
         st.error(f"Could not load pending wallet requests: {exc}")
-
-st.divider()
-st.subheader("App rating")
-try:
-    rating_status_response = httpx.get(
-        f"{API_URL}/reviews/prompt", headers=headers, timeout=10
-    )
-    rating_status = rating_status_response.json() if rating_status_response.status_code == 200 else {}
-except httpx.HTTPError as exc:
-    rating_status = {}
-    st.error(f"Could not load rating status: {exc}")
-preview_rating = st.checkbox(
-    "Preview 1-Week Rating Prompt",
-    key=f"preview_one_week_rating_{user.get('id')}",
-)
-if rating_status.get("submitted"):
-    st.success("Thank you — your Harvesta rating has been submitted.")
-elif rating_status.get("eligible") or preview_rating:
-    st.markdown("#### How is Harvesta working for you?")
-    rating = st.select_slider(
-        "Rate Harvesta",
-        options=[1, 2, 3, 4, 5],
-        value=5,
-        key=f"settings_review_rating_{user.get('id')}",
-    )
-    review_comments = st.text_area(
-        "Optional comments",
-        key=f"app_review_comments_{user.get('id')}",
-    )
-    if st.button("Submit rating", key=f"settings_submit_review_{user.get('id')}"):
-        try:
-            review_response = httpx.post(
-                f"{API_URL}/reviews/",
-                json={"rating": rating, "comments": review_comments or None},
-                headers=headers,
-                timeout=10,
-            )
-            if review_response.status_code == 201:
-                st.success("Thank you for sharing your feedback.")
-                st.rerun()
-            st.error(review_response.json().get("detail", "Could not submit rating."))
-        except httpx.HTTPError as exc:
-            st.error(f"Could not submit rating: {exc}")
-else:
-    st.caption(
-        f"Your account is {rating_status.get('account_age_days', 0)} days old. "
-        "The rating prompt becomes available after one week."
-    )
 
 st.subheader("Privacy and data")
 

@@ -13,6 +13,7 @@ from app.api.v1 import (
     farm_finance,
     farm_records,
     farms,
+    notifications,
     orders,
     products,
     reviews,
@@ -70,6 +71,7 @@ app.include_router(weather.router, prefix="/api/v1")
 app.include_router(veterinary.router, prefix="/api/v1")
 app.include_router(farm_records.router, prefix="/api/v1")
 app.include_router(farm_finance.router, prefix="/api/v1")
+app.include_router(notifications.router, prefix="/api/v1")
 app.include_router(wallet.router, prefix="/api/v1")
 app.include_router(reviews.router, prefix="/api/v1")
 

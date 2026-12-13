@@ -8,16 +8,14 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
 
 try:
     from streamlit_app.api_config import sidebar_api_url
+    from streamlit_app.ui_helpers import apply_shared_styles
 except ImportError:
     from api_config import sidebar_api_url
+    from ui_helpers import apply_shared_styles
 
 st.set_page_config(page_title="Marketplace | Harvesta", page_icon=str(Path(__file__).parents[2] / "harvesta_icon.png"), layout="wide")
 
-css_path = Path(__file__).parents[1] / "styles.css"
-if css_path.exists():
-    st.markdown(f"<style>{css_path.read_text()}</style>", unsafe_allow_html=True)
-if st.session_state.get("dark_mode", False):
-    st.markdown('<style>.stApp{background:#102319!important;color:#edf5ee!important}.stApp h1,.stApp h2,.stApp h3,.stApp p{color:#edf5ee!important}[data-testid="stSidebar"]{background:#13291b!important}.market-card{background:#193424!important;border-color:#294936!important}</style>', unsafe_allow_html=True)
+apply_shared_styles()
 
 API_URL = sidebar_api_url()
 

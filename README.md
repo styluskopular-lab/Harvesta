@@ -1,8 +1,8 @@
 # Harvesta
 
-**Farm-to-Table Agri-Tech Platform**
+**Farm-to-table platform**
 
-A complete Python full-stack platform inspired by the Harvesta concept:
+A Python full-stack platform with:
 - Farmer mobile-style portal (manage farms, products, harvests)
 - Marketplace for produce
 - Delivery logistics with branded vans
@@ -21,8 +21,10 @@ A complete Python full-stack platform inspired by the Harvesta concept:
 - Checkout and wallet fee estimates, with farmer proceeds, service fees and tax
   estimate entries recorded in the ledger
 - One-week app rating prompt and user-selected email/SMS notification channels
+- Role-based home actions, Uganda-time greetings, daily tips and holiday messages
+- In-app order and delivery notifications, light/dark theme and sharing links
 - Shop inventory
-- Beautiful Streamlit multi-page frontend (green theme)
+- Streamlit multi-page frontend with responsive light and dark themes
 
 New marketplace orders automatically open a delivery job with an estimated flat
 fee of UGX 5,000. Drivers can accept it, then update it through Picked Up,
@@ -154,6 +156,7 @@ harvesta/
 - `POST /api/v1/wallet/deposits` – Record a pending wallet deposit
 - `POST /api/v1/wallet/withdrawals` – Request a pending wallet withdrawal
 - `GET /api/v1/reviews/prompt` and `POST /api/v1/reviews` – Rating prompt and review
+- `GET /api/v1/notifications/` – Recent order and delivery updates for the signed-in user
 
 ## License
 

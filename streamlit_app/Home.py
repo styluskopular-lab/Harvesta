@@ -10,8 +10,26 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
 
 try:
     from streamlit_app.api_config import api_post, sidebar_api_url
+    from streamlit_app.ui_helpers import (
+        apply_shared_styles,
+        daily_farming_tip,
+        greeting_for_hour,
+        holiday_message,
+        render_notification_center,
+        render_share_links,
+        uganda_now,
+    )
 except ImportError:
     from api_config import api_post, sidebar_api_url
+    from ui_helpers import (
+        apply_shared_styles,
+        daily_farming_tip,
+        greeting_for_hour,
+        holiday_message,
+        render_notification_center,
+        render_share_links,
+        uganda_now,
+    )
 
 st.set_page_config(
     page_title="Harvesta",
@@ -20,10 +38,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Shared visual system
-css_path = Path(__file__).with_name("styles.css")
-if css_path.exists():
-    st.markdown(f"<style>{css_path.read_text()}</style>", unsafe_allow_html=True)
+apply_shared_styles()
 
 API_URL = sidebar_api_url()
 
@@ -425,39 +440,131 @@ with st.sidebar:
 
     st.divider()
   
-# Main content
-st.markdown("""
-<section class="harvesta-hero">
-  <span class="eyebrow">Seeds of Good Ideas</span>
-  <h1>Good food begins in Uganda.</h1>
-  <p>Connect with Ugandan farmers, shop locally made produce and follow every delivery.</p>
-</section>
-""", unsafe_allow_html=True)
+# Home
+user = st.session_state.get("user") or {}
+local_now = uganda_now()
+display_name = user.get("full_name", "").split(" ")[0]
+welcome = f"{greeting_for_hour(local_now.hour)}, {display_name}" if display_name else greeting_for_hour(local_now.hour)
+st.title(welcome)
+if st.session_state.get("token"):
+    render_notification_center(API_URL, api_headers())
 
-st.markdown('<div class="stat-grid">', unsafe_allow_html=True)
-st.markdown("""
-<div class="stat-grid">
-  <div class="stat-card"><strong>Uganda</strong><span>Local products</span></div>
-  <div class="stat-card"><strong>Fresh</strong><span>Harvested locally</span></div>
-  <div class="stat-card"><strong>Direct</strong><span>Farmer to family</span></div>
-</div>
-</div>
-""", unsafe_allow_html=True)
+wish = holiday_message(local_now.date())
+if wish:
+    st.markdown(
+        f'<div class="holiday-banner" role="status">{wish}</div>',
+        unsafe_allow_html=True,
+    )
 
-st.markdown("## One platform. Every step.")
-c1, c2, c3 = st.columns(3)
-with c1:
-    st.markdown('<div class="feature-card"><div class="icon">Grow</div><h3>Grow</h3><p>Farmers manage farms, harvest dates and live product listings.</p></div>', unsafe_allow_html=True)
-with c2:
-    st.markdown('<div class="feature-card"><div class="icon">Shop</div><h3>Shop</h3><p>Buy fresh, seasonal produce directly from trusted local farms.</p></div>', unsafe_allow_html=True)
-with c3:
-    st.markdown('<div class="feature-card"><div class="icon">Deliver</div><h3>Deliver</h3><p>Track every order from pickup to its final doorstep.</p></div>', unsafe_allow_html=True)
+st.markdown(
+    '<section class="harvesta-hero">'
+    '<span class="eyebrow">Harvesta · Uganda</span>'
+    '<h1>Good food starts close to home.</h1>'
+    '<p>Find local produce, manage your farm and follow deliveries in one place.</p>'
+    '</section>',
+    unsafe_allow_html=True,
+)
 
-if st.session_state.user:
-    role = st.session_state.user["role"]
-    st.success(f"Welcome back, {st.session_state.user['full_name']}! Role: {role.replace('_', ' ').title()}")
-else:
-    st.info("Sign in from the menu to browse, place orders and manage your farm.")
+role = user.get("role")
+quick_actions = {
+    "farmer": [
+        ("My farm", "pages/2_My_Farm.py"),
+        ("List or find produce", "pages/1_Marketplace.py"),
+        ("Orders", "pages/3_Orders_and_Deliveries.py"),
+        ("Weather forecast", "pages/4_Farm_Weather.py"),
+    ],
+    "buyer": [
+        ("Browse produce", "pages/1_Marketplace.py"),
+        ("My orders", "pages/3_Orders_and_Deliveries.py"),
+        ("Weather forecast", "pages/4_Farm_Weather.py"),
+        ("Account and wallet", "pages/7_Account_Settings.py"),
+    ],
+    "driver": [
+        ("Delivery board", "pages/3_Orders_and_Deliveries.py"),
+        ("Orders", "pages/3_Orders_and_Deliveries.py"),
+        ("Weather forecast", "pages/4_Farm_Weather.py"),
+        ("Account settings", "pages/7_Account_Settings.py"),
+    ],
+    "shop_manager": [
+        ("Orders and deliveries", "pages/3_Orders_and_Deliveries.py"),
+        ("Browse produce", "pages/1_Marketplace.py"),
+        ("Dashboard", "pages/6_Dashboard.py"),
+    ],
+    "admin": [
+        ("Dashboard", "pages/6_Dashboard.py"),
+        ("Orders and deliveries", "pages/3_Orders_and_Deliveries.py"),
+        ("Account settings", "pages/7_Account_Settings.py"),
+    ],
+}
+actions = quick_actions.get(
+    role,
+    [
+        ("Browse produce", "pages/1_Marketplace.py"),
+        ("Weather forecast", "pages/4_Farm_Weather.py"),
+    ],
+)
+st.subheader("Quick actions")
+action_columns = st.columns(min(len(actions), 4))
+for column, (label, page) in zip(action_columns, actions):
+    with column:
+        st.page_link(page, label=label, use_container_width=True)
+
+st.subheader("Today's farming tip")
+st.info(daily_farming_tip(local_now.date()))
+
+st.subheader("Highlights")
+highlight_columns = st.columns(3)
+highlights = (
+    ("Local produce", "Browse goods listed by farmers across Uganda."),
+    ("Order updates", "Check order and delivery progress in one place."),
+    ("Farm tools", "Keep farm records and check the local forecast."),
+)
+for column, (title, description) in zip(highlight_columns, highlights):
+    with column:
+        st.markdown(
+            f'<div class="feature-card"><h3>{title}</h3><p>{description}</p></div>',
+            unsafe_allow_html=True,
+        )
+
+weather_col, rating_col = st.columns(2)
+with weather_col:
+    st.page_link(
+        "pages/4_Farm_Weather.py",
+        label="Open the 7-day weather forecast",
+        use_container_width=True,
+    )
+with rating_col:
+    st.page_link(
+        "pages/7_Account_Settings.py",
+        label="Rate Harvesta or share feedback",
+        use_container_width=True,
+    )
+
+st.subheader("Frequently asked questions")
+faqs = (
+    (
+        "How do I place an order?",
+        "Open the marketplace, choose available produce and follow the checkout steps.",
+    ),
+    (
+        "Where can I see delivery progress?",
+        "Open Orders and Deliveries to see the latest status and assigned driver.",
+    ),
+    (
+        "How do I change my notification preferences?",
+        "Open Account Settings to choose email, SMS or both.",
+    ),
+    (
+        "Are payments processed automatically?",
+        "Some payments are recorded for manual verification; check the payment status on your order.",
+    ),
+)
+for question, answer in faqs:
+    with st.expander(question):
+        st.write(answer)
+
+st.subheader("Share Harvesta")
+render_share_links()
 
 st.markdown("---")
-st.caption("\u00a9 2026 Harvesta. All rights reserved.")
+st.caption("Harvesta · Farm-to-table services in Uganda")

@@ -10,8 +10,10 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
 
 try:
     from streamlit_app.api_config import sidebar_api_url
+    from streamlit_app.ui_helpers import apply_shared_styles
 except ImportError:
     from api_config import sidebar_api_url
+    from ui_helpers import apply_shared_styles
 
 st.set_page_config(
     page_title="Farm Finance | Harvesta",
@@ -19,9 +21,7 @@ st.set_page_config(
     layout="wide",
 )
 
-css_path = Path(__file__).parents[1] / "styles.css"
-if css_path.exists():
-    st.markdown(f"<style>{css_path.read_text()}</style>", unsafe_allow_html=True)
+apply_shared_styles()
 
 API_URL = sidebar_api_url()
 if not st.session_state.get("authenticated") or not st.session_state.get("token"):

@@ -1,5 +1,7 @@
 from pathlib import Path
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from time import perf_counter
 import httpx
 import streamlit as st
 
@@ -8,8 +10,18 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
 
 try:
     from streamlit_app.api_config import sidebar_api_url
+    from streamlit_app.ui_helpers import (
+        apply_shared_styles,
+        render_digger_loader,
+        render_notification_center,
+    )
 except ImportError:
     from api_config import sidebar_api_url
+    from ui_helpers import (
+        apply_shared_styles,
+        render_digger_loader,
+        render_notification_center,
+    )
 
 st.set_page_config(
     page_title="Dashboard | Harvesta",
@@ -17,17 +29,7 @@ st.set_page_config(
     layout="wide",
 )
 
-css_path = Path(__file__).parents[1] / "styles.css"
-if css_path.exists():
-    st.markdown(f"<style>{css_path.read_text()}</style>", unsafe_allow_html=True)
-
-if st.session_state.get("dark_mode", False):
-    st.markdown(
-        '<style>.stApp{background:#102319!important;color:#edf5ee!important}'
-        '.stApp h1,.stApp h2,.stApp h3,.stApp p{color:#edf5ee!important}'
-        '[data-testid="stSidebar"]{background:#13291b!important}</style>',
-        unsafe_allow_html=True,
-    )
+apply_shared_styles()
 
 user = st.session_state.get("user")
 if not st.session_state.get("authenticated") or not user:
@@ -46,34 +48,60 @@ st.success(f"Welcome, {user['full_name']}")
 
 API_URL = sidebar_api_url()
 headers = {"Authorization": f"Bearer {st.session_state.token}"}
+render_notification_center(API_URL, headers)
 
-try:
-    farms = httpx.get(f"{API_URL}/farms/me", headers=headers, timeout=10)
-    plots = httpx.get(f"{API_URL}/farm-records/crop-plots", headers=headers, timeout=10)
-    livestock = httpx.get(f"{API_URL}/farm-records/livestock", headers=headers, timeout=10)
-    orders = httpx.get(f"{API_URL}/orders/", headers=headers, timeout=10)
-    farm_count = len(farms.json()) if farms.status_code == 200 else 0
-    plot_count = len(plots.json()) if plots.status_code == 200 else 0
-    livestock_count = len(livestock.json()) if livestock.status_code == 200 else 0
-    order_count = len(orders.json()) if orders.status_code == 200 else 0
-except Exception:
-    farm_count = plot_count = livestock_count = order_count = 0
+def fetch_json(path):
+    response = httpx.get(f"{API_URL}{path}", headers=headers, timeout=6)
+    response.raise_for_status()
+    return response.json()
 
-try:
-    wallet_response = httpx.get(f"{API_URL}/wallet/", headers=headers, timeout=10)
-    wallet_balance = (
-        wallet_response.json().get("balance_ugx", 0)
-        if wallet_response.status_code == 200
-        else None
-    )
-except httpx.HTTPError:
-    wallet_balance = None
 
-try:
-    review_response = httpx.get(f"{API_URL}/reviews/prompt", headers=headers, timeout=10)
-    review_status = review_response.json() if review_response.status_code == 200 else {}
-except httpx.HTTPError:
-    review_status = {}
+request_paths = {
+    "farms": "/farms/me",
+    "plots": "/farm-records/crop-plots",
+    "livestock": "/farm-records/livestock",
+    "orders": "/orders/",
+    "wallet": "/wallet/",
+    "review": "/reviews/prompt",
+}
+overview_started = perf_counter()
+loading = st.empty()
+with loading.container():
+    render_digger_loader()
+
+overview_data = {}
+overview_errors = {}
+with ThreadPoolExecutor(max_workers=len(request_paths)) as executor:
+    requests = {
+        name: executor.submit(fetch_json, path)
+        for name, path in request_paths.items()
+    }
+    for name, request in requests.items():
+        try:
+            overview_data[name] = request.result()
+        except (httpx.HTTPError, ValueError) as exc:
+            overview_errors[name] = exc
+loading.empty()
+overview_seconds = perf_counter() - overview_started
+
+for name, error in overview_errors.items():
+    st.warning(f"Could not load {name.replace('_', ' ')}: {type(error).__name__}.")
+
+farm_count = len(overview_data.get("farms", [])) if "farms" in overview_data else "Unavailable"
+plot_count = len(overview_data.get("plots", [])) if "plots" in overview_data else "Unavailable"
+livestock_count = (
+    len(overview_data.get("livestock", []))
+    if "livestock" in overview_data
+    else "Unavailable"
+)
+order_count = len(overview_data.get("orders", [])) if "orders" in overview_data else "Unavailable"
+wallet_data = overview_data.get("wallet", {})
+wallet_balance = wallet_data.get("balance_ugx") if "wallet" in overview_data else None
+review_status = overview_data.get("review", {})
+st.caption(
+    f"Farm overview loaded in {overview_seconds:.2f} seconds "
+    f"({len(request_paths)} requests in parallel)."
+)
 
 c1, c2, c3 = st.columns(3)
 with c1:
@@ -126,6 +154,11 @@ with a3:
 with a4:
     if st.button("Wallet & settings", use_container_width=True):
         st.switch_page("pages/7_Account_Settings.py")
+
+st.page_link(
+    "pages/7_Account_Settings.py",
+    label="Rate Harvesta or share feedback",
+)
 
 st.markdown("---")
 st.caption("\u00a9 2026 Harvesta. All rights reserved.")

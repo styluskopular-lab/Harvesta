@@ -1,15 +1,18 @@
 from pathlib import Path
 import streamlit as st
 
+try:
+    from streamlit_app.ui_helpers import apply_shared_styles
+except ImportError:
+    from ui_helpers import apply_shared_styles
+
 st.set_page_config(
     page_title="Privacy Policy & Terms | Harvesta",
     page_icon=str(Path(__file__).parents[2] / "harvesta_icon.png"),
     layout="wide",
 )
 
-css_path = Path(__file__).parents[1] / "styles.css"
-if css_path.exists():
-    st.markdown(f"<style>{css_path.read_text()}</style>", unsafe_allow_html=True)
+apply_shared_styles()
 
 st.title("Privacy Policy & Terms of Use")
 st.caption("Rules, laws and agricultural guidelines for Harvesta")
