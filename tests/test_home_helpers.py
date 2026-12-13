@@ -46,3 +46,17 @@ def test_contact_links_hide_blank_values_and_normalize_configured_values():
     assert links["WhatsApp"] == "https://wa.me/256700000000"
     assert links["X"] == ""
     assert links["Instagram"] == "https://instagram.com/harvesta"
+
+
+def test_dark_mode_styles_are_reapplied_with_persisted_session_state():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_string(
+        "from streamlit_app.ui_helpers import apply_shared_styles\n"
+        "apply_shared_styles()\n"
+    ).run()
+    app.sidebar.toggle[0].set_value(True).run()
+
+    assert app.session_state["dark_mode"] is True
+    assert "#0b141a" in app.markdown[0].value
+    assert "#2a3942" in app.markdown[0].value

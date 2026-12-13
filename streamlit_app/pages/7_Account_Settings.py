@@ -1,11 +1,16 @@
 from pathlib import Path
 import sys
 import csv
+import base64
+import hashlib
+import html
 import io
 import json
+from urllib.parse import urlsplit
 
 import httpx
 import streamlit as st
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -85,27 +90,104 @@ else:
 st.subheader("Profile picture")
 profile_url = user.get("profile_picture_url")
 if profile_url:
-    st.image(f"{API_URL}{profile_url}", width=160)
+    api_origin = urlsplit(API_URL)
+    picture_url = html.escape(
+        f"{api_origin.scheme}://{api_origin.netloc}{profile_url}",
+        quote=True,
+    )
+    st.markdown(
+        f'<a href="{picture_url}" target="_blank" rel="noopener noreferrer">'
+        f'<img class="profile-avatar" src="{picture_url}" alt="Profile picture">'
+        "</a>",
+        unsafe_allow_html=True,
+    )
+    st.caption("Select the picture to open it at full size.")
 profile_picture = st.file_uploader(
-    "Upload JPG or PNG (max 2 MB)",
+    "Upload JPG or PNG",
     type=["jpg", "jpeg", "png"],
     key="account_profile_picture",
 )
-if st.button("Save profile picture") and profile_picture is not None:
+st.caption("Maximum upload size: 2 MB (2,097,152 bytes).")
+
+rotation_key = f"account_profile_rotation_{user.get('id', 'current')}"
+rotation_source_key = f"{rotation_key}_source"
+if profile_picture is not None:
+    original_bytes = profile_picture.getvalue()
+    source_fingerprint = hashlib.sha256(original_bytes).hexdigest()
+    if st.session_state.get(rotation_source_key) != source_fingerprint:
+        st.session_state[rotation_source_key] = source_fingerprint
+        st.session_state[rotation_key] = 0
+
+    left, right = st.columns(2)
+    with left:
+        if st.button("Rotate left", key=f"{rotation_key}_left"):
+            st.session_state[rotation_key] = (
+                st.session_state[rotation_key] + 90
+            ) % 360
+    with right:
+        if st.button("Rotate right", key=f"{rotation_key}_right"):
+            st.session_state[rotation_key] = (
+                st.session_state[rotation_key] - 90
+            ) % 360
+
+    rotation = st.session_state.get(rotation_key, 0)
+    picture_bytes = original_bytes
     try:
-        response = httpx.post(
-            f"{API_URL}/auth/me/profile-picture",
-            headers=headers,
-            files={"file": (profile_picture.name, profile_picture.getvalue(), profile_picture.type)},
-            timeout=15,
-        )
-        if response.status_code == 200:
-            st.session_state.user = response.json()
-            st.success("Profile picture saved.")
-            st.rerun()
-        st.error(response.json().get("detail", "Could not save profile picture."))
-    except httpx.HTTPError as exc:
-        st.error(f"Could not save profile picture: {exc}")
+        if rotation:
+            with Image.open(io.BytesIO(original_bytes)) as source_image:
+                rotated_image = ImageOps.exif_transpose(source_image).rotate(
+                    rotation, expand=True
+                )
+                picture_format = (
+                    "PNG" if profile_picture.type == "image/png" else "JPEG"
+                )
+                if picture_format == "JPEG" and rotated_image.mode not in {
+                    "RGB",
+                    "L",
+                }:
+                    rotated_image = rotated_image.convert("RGB")
+                rotated_buffer = io.BytesIO()
+                rotated_image.save(rotated_buffer, format=picture_format, optimize=True)
+                picture_bytes = rotated_buffer.getvalue()
+
+        if len(picture_bytes) > 2 * 1024 * 1024:
+            st.error("The rotated picture exceeds the 2 MB (2,097,152 bytes) limit.")
+        else:
+            encoded_picture = base64.b64encode(picture_bytes).decode("ascii")
+            st.markdown(
+                f'<img class="profile-avatar" src="data:{profile_picture.type};base64,'
+                f'{encoded_picture}" alt="Profile picture preview">',
+                unsafe_allow_html=True,
+            )
+            if st.button("Save profile picture", key=f"{rotation_key}_save"):
+                try:
+                    response = httpx.post(
+                        f"{API_URL}/auth/me/profile-picture",
+                        headers=headers,
+                        files={
+                            "file": (
+                                profile_picture.name,
+                                picture_bytes,
+                                profile_picture.type,
+                            )
+                        },
+                        timeout=15,
+                    )
+                except httpx.HTTPError as exc:
+                    st.error(f"Could not save profile picture: {exc}")
+                else:
+                    if response.status_code == 200:
+                        st.session_state.user = response.json()
+                        st.session_state[rotation_key] = 0
+                        st.success("Profile picture saved.")
+                        st.rerun()
+                    st.error(
+                        response.json().get(
+                            "detail", "Could not save profile picture."
+                        )
+                    )
+    except (UnidentifiedImageError, OSError) as exc:
+        st.error(f"Could not preview the profile picture: {exc}")
 
 st.subheader("Notification preferences")
 notification_options = {

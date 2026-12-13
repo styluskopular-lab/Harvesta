@@ -19,7 +19,11 @@ from PIL import Image
 import io
 
 
-def test_buyer_registration_and_profile_picture_with_optional_village(monkeypatch):
+def test_registration_nin_rules_and_profile_picture_with_optional_village(
+    monkeypatch, tmp_path
+):
+    monkeypatch.chdir(tmp_path)
+    profile_picture_dir = tmp_path / "static" / "profile_pictures"
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -39,6 +43,7 @@ def test_buyer_registration_and_profile_picture_with_optional_village(monkeypatc
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     main.app.dependency_overrides[get_db] = override_get_db
+    monkeypatch.setattr(main.settings, "SEED_DEMO_DATA", False)
 
     try:
         with TestClient(main.app) as client:
@@ -52,27 +57,62 @@ def test_buyer_registration_and_profile_picture_with_optional_village(monkeypatc
                     "role": "buyer",
                     "date_of_birth": "2000-01-01",
                     "district": "Kampala",
+                    "subcounty": "   ",
+                    "village": "   ",
+                    "nin": "   ",
                     "privacy_consent": True,
                 },
             )
             assert buyer.status_code == 201
             assert buyer.json()["nin"] is None
             assert buyer.json()["village"] is None
+            assert buyer.json()["subcounty"] is None
+            assert "next_of_kin_name" not in buyer.json()
 
             farmer = client.post(
                 "/api/v1/auth/register",
                 json={
                     "email": "newfarmer@gmail.com",
                     "full_name": "New Farmer",
+                    "phone": "   ",
                     "password": "farmer123",
                     "role": "farmer",
                     "date_of_birth": "2000-01-01",
                     "district": "Mukono",
+                    "village": "",
                     "privacy_consent": True,
                     "primary_farm_enterprise": "Crops",
                 },
             )
-            assert farmer.status_code == 400
+            assert farmer.status_code == 201
+            assert farmer.json()["nin"] is None
+            assert farmer.json()["phone"] is None
+            assert farmer.json()["village"] is None
+
+            driver_payload = {
+                "email": "newdriver@gmail.com",
+                "full_name": "New Driver",
+                "password": "driver123",
+                "role": "driver",
+                "date_of_birth": "2000-01-01",
+                "district": "Kampala",
+                "driving_permit_number": "UG-DL-0001",
+                "driving_permit_class": "B",
+                "vehicle_type": "Pickup",
+                "vehicle_plate": "UAA 123A",
+                "goods_insurance_status": "active",
+                "privacy_consent": True,
+            }
+            missing_driver_nin = client.post(
+                "/api/v1/auth/register", json=driver_payload
+            )
+            assert missing_driver_nin.status_code == 400
+            assert missing_driver_nin.json()["detail"] == "NIN is required for drivers"
+
+            driver_payload["nin"] = "CM123456789012"
+            driver = client.post("/api/v1/auth/register", json=driver_payload)
+            assert driver.status_code == 201
+            assert driver.json()["nin"] == "CM123456789012"
 
             token = buyer.json()["access_token"]
             image_bytes = io.BytesIO()
@@ -89,8 +129,29 @@ def test_buyer_registration_and_profile_picture_with_optional_village(monkeypatc
                 },
             )
             assert profile.status_code == 200
+            oversized_profile = client.post(
+                "/api/v1/auth/me/profile-picture",
+                headers={"Authorization": f"Bearer {token}"},
+                files={
+                    "file": (
+                        "oversized.png",
+                        b"x" * (2 * 1024 * 1024 + 1),
+                        "image/png",
+                    )
+                },
+            )
+            assert oversized_profile.status_code == 400
+            assert oversized_profile.json()["detail"] == (
+                "Profile picture must be 2 MB or smaller"
+            )
     finally:
         main.app.dependency_overrides.clear()
+        if profile_picture_dir.exists():
+            for uploaded_file in profile_picture_dir.iterdir():
+                if uploaded_file.is_file():
+                    uploaded_file.unlink()
+            profile_picture_dir.rmdir()
+    assert not profile_picture_dir.exists()
 
 
 def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
@@ -148,8 +209,6 @@ def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
                     "date_of_birth": "1988-04-12",
                     "district": "Wakiso",
                     "village": "Nansana",
-                    "next_of_kin_name": "Farmer Contact",
-                    "next_of_kin_contact": "+256700000001",
                     "primary_farm_enterprise": "Crops",
                 },
             )
@@ -193,8 +252,6 @@ def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
                     "date_of_birth": "1992-08-03",
                     "district": "Kampala",
                     "village": "Nakawa",
-                    "next_of_kin_name": "Buyer Contact",
-                    "next_of_kin_contact": "+256700000002",
                 },
             )
             assert buyer_registration.status_code == 201, buyer_registration.text
@@ -235,8 +292,6 @@ def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
                     "date_of_birth": "1985-06-08",
                     "district": "Kampala",
                     "village": "Nakasero",
-                    "next_of_kin_name": "Driver Contact",
-                    "next_of_kin_contact": "+256700000003",
                     "driving_permit_number": "UG-DL-0001",
                     "driving_permit_class": "B",
                     "vehicle_type": "Pickup",
@@ -363,8 +418,6 @@ def test_farmer_listing_buyer_order_and_incoming_order(monkeypatch):
                     "date_of_birth": "1980-02-20",
                     "district": "Kampala",
                     "village": "Central",
-                    "next_of_kin_name": "Manager Contact",
-                    "next_of_kin_contact": "+256700000004",
                 },
             )
             assert shop_manager_registration.status_code == 400
@@ -530,8 +583,6 @@ def test_wallet_fees_reviews_and_recorded_notifications(monkeypatch):
             "date_of_birth": "1988-04-12",
             "district": "Kampala",
             "village": "Nakawa",
-            "next_of_kin_name": "Workflow Contact",
-            "next_of_kin_contact": "+256700000002",
             **extra,
         }
         response = client.post("/api/v1/auth/register", json=body)

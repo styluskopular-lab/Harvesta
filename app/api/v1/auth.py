@@ -44,10 +44,11 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 def register(user_in: UserCreate, db: Session = Depends(get_db)):
     if not user_in.privacy_consent:
         raise HTTPException(status_code=400, detail="Privacy Policy and Terms of Use consent is required")
-    nin = user_in.nin.strip().upper() if user_in.nin else None
-    if user_in.role in {"farmer", "driver"}:
+    nin = user_in.nin.strip().upper() if user_in.nin and user_in.nin.strip() else None
+    if user_in.role == "driver":
         if not nin:
-            raise HTTPException(status_code=400, detail="NIN is required for farmers and drivers")
+            raise HTTPException(status_code=400, detail="NIN is required for drivers")
+    if nin:
         if not (nin[:2] in {"CM", "CF"} and len(nin) == 14 and nin.isalnum()):
             raise HTTPException(status_code=400, detail="NIN must be a 14-character NIRA format beginning with CM or CF")
     today = datetime.now(timezone.utc).date()
@@ -91,19 +92,29 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
     user = User(
         email=normalized_email,
         full_name=user_in.full_name,
-        phone=user_in.phone,
+        phone=user_in.phone.strip() if user_in.phone and user_in.phone.strip() else None,
         role=user_in.role,
         notification_preference=user_in.notification_preference,
         latitude=user_in.latitude,
         longitude=user_in.longitude,
-        location_name=user_in.location_name,
+        location_name=(
+            user_in.location_name.strip()
+            if user_in.location_name and user_in.location_name.strip()
+            else None
+        ),
         nin=nin,
         date_of_birth=user_in.date_of_birth,
         district=user_in.district,
-        subcounty=user_in.subcounty,
-        village=user_in.village,
-        next_of_kin_name=user_in.next_of_kin_name,
-        next_of_kin_contact=user_in.next_of_kin_contact,
+        subcounty=(
+            user_in.subcounty.strip()
+            if user_in.subcounty and user_in.subcounty.strip()
+            else None
+        ),
+        village=(
+            user_in.village.strip()
+            if user_in.village and user_in.village.strip()
+            else None
+        ),
         primary_farm_enterprise=user_in.primary_farm_enterprise,
         farm_size_acres=user_in.farm_size_acres,
         dfa_cooperative_id=user_in.dfa_cooperative_id,
@@ -136,8 +147,6 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         "district": user.district,
         "subcounty": user.subcounty,
         "village": user.village,
-        "next_of_kin_name": user.next_of_kin_name,
-        "next_of_kin_contact": user.next_of_kin_contact,
         "primary_farm_enterprise": user.primary_farm_enterprise,
         "farm_size_acres": user.farm_size_acres,
         "dfa_cooperative_id": user.dfa_cooperative_id,
@@ -260,8 +269,6 @@ def export_my_data(
             "district": current_user.district,
             "subcounty": current_user.subcounty,
             "village": current_user.village,
-            "next_of_kin_name": current_user.next_of_kin_name,
-            "next_of_kin_contact": current_user.next_of_kin_contact,
             "primary_farm_enterprise": current_user.primary_farm_enterprise,
             "farm_size_acres": current_user.farm_size_acres,
             "dfa_cooperative_id": current_user.dfa_cooperative_id,

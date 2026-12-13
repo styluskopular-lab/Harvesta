@@ -13,61 +13,128 @@ def _read_stylesheet(path: str) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
+def _save_dark_mode_preference() -> None:
+    st.session_state["dark_mode"] = st.session_state["dark_mode_toggle"]
+
+
 def apply_shared_styles() -> None:
     st.session_state.setdefault("dark_mode", False)
-    st.sidebar.toggle("Dark mode", key="dark_mode")
+    st.sidebar.toggle(
+        "Dark mode",
+        value=st.session_state["dark_mode"],
+        key="dark_mode_toggle",
+        on_change=_save_dark_mode_preference,
+    )
 
     stylesheet = _read_stylesheet(str(Path(__file__).with_name("styles.css")))
     if st.session_state.dark_mode:
         stylesheet += """
-        <style>
-        .stApp, [data-testid="stAppViewContainer"] > .main, .block-container {
-          background: #102319 !important; color: #edf5ee !important;
+        :root {
+          color-scheme: dark;
+          --harvesta-bg: #0b141a;
+          --harvesta-sidebar: #111b21;
+          --harvesta-card: #202c33;
+          --harvesta-input: #2a3942;
+          --harvesta-text: #e9edef;
+          --harvesta-muted: #aebac1;
+          --harvesta-accent: #00a884;
+          --harvesta-border: #3b4a54;
         }
-        [data-testid="stSidebar"], [data-testid="stHeader"],
-        section[data-testid="stSidebar"] {
-          background: #13291b !important; color: #edf5ee !important;
-          border-color: #294936 !important;
+        .stApp, [data-testid="stAppViewContainer"],
+        [data-testid="stAppViewContainer"] > .main, .block-container {
+          background: var(--harvesta-bg) !important;
+          color: var(--harvesta-text) !important;
         }
-        .stApp p, .stApp span, .stApp label, .stApp .stMarkdown,
-        .stApp .stCaption, .stApp [data-testid="stMetricLabel"],
+        [data-testid="stSidebar"], section[data-testid="stSidebar"],
+        [data-testid="stHeader"], [data-testid="stToolbar"] {
+          background: var(--harvesta-sidebar) !important;
+          color: var(--harvesta-text) !important;
+          border-color: var(--harvesta-border) !important;
+        }
+        .stApp p, .stApp span, .stApp label, .stApp li,
+        .stApp .stMarkdown, .stApp .stCaption, .stApp strong,
+        .stApp [data-testid="stMetricLabel"],
         .stApp [data-testid="stMetricValue"],
         .stApp [data-testid="stWidgetLabel"],
+        .stApp [data-testid="stMarkdownContainer"],
         .stApp div[role="alert"], .stApp div[role="alert"] *,
         .stApp .stSuccess, .stApp .stError, .stApp .stWarning,
-        .stApp .stInfo { color: #edf5ee !important; }
+        .stApp .stInfo {
+          color: var(--harvesta-text) !important;
+        }
         .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
-          color: #a7e0b0 !important;
+          color: #43d9b2 !important;
         }
         .stApp .stat-card, .stApp .feature-card, .stApp .market-card,
         .stApp [data-testid="stForm"], .stApp [data-testid="stExpander"],
-        .stApp [data-testid="stNotification"] {
-          background: #193424 !important; border-color: #365642 !important;
-          color: #edf5ee !important;
+        .stApp [data-testid="stNotification"],
+        .stApp [data-testid="stPopover"],
+        .stApp [data-testid="stAlert"],
+        .stApp [data-testid="stDataFrame"],
+        .stApp [data-testid="stTable"],
+        .stApp [data-testid="stMetric"],
+        .stApp [data-testid="stFileUploaderDropzone"],
+        .stApp [data-testid="stForm"] div[style*="#E5E7EB"] {
+          background: var(--harvesta-card) !important;
+          border-color: var(--harvesta-border) !important;
+          color: var(--harvesta-text) !important;
         }
+        .stApp [data-testid="stFileUploaderDropzone"] * {
+          color: var(--harvesta-text) !important;
+          -webkit-text-fill-color: var(--harvesta-text) !important;
+        }
+        .stApp [data-baseweb="input"] > div,
+        .stApp [data-baseweb="textarea"] > div,
+        .stApp [data-baseweb="select"] > div,
         .stApp input, .stApp textarea, .stApp select,
         .stApp [data-baseweb="input"] input,
         .stApp [data-baseweb="textarea"] textarea,
-        .stApp [data-baseweb="select"] *,
-        .stApp [data-baseweb="select"] {
-          background: #193424 !important; color: #edf5ee !important;
-          -webkit-text-fill-color: #edf5ee !important; border-color: #66836d !important;
+        .stApp [data-baseweb="select"] * {
+          background: var(--harvesta-input) !important;
+          color: var(--harvesta-text) !important;
+          -webkit-text-fill-color: var(--harvesta-text) !important;
+          border-color: var(--harvesta-border) !important;
+          caret-color: var(--harvesta-text) !important;
         }
         .stApp input::placeholder, .stApp textarea::placeholder {
-          color: #c4d2c7 !important;
+          color: var(--harvesta-muted) !important;
+          -webkit-text-fill-color: var(--harvesta-muted) !important;
         }
-        .stApp .stButton > button, .stApp .stFormSubmitButton > button {
-          background: #246b3a !important; color: #fff !important;
-          border-color: #7cb889 !important;
+        .stApp .stButton > button, .stApp .stFormSubmitButton > button,
+        .stApp button[kind="primary"], .stApp button[kind="secondary"] {
+          background: var(--harvesta-accent) !important;
+          color: #06231b !important;
+          border-color: var(--harvesta-accent) !important;
+        }
+        .stApp .stButton > button *, .stApp .stFormSubmitButton > button * {
+          color: #06231b !important;
+          -webkit-text-fill-color: #06231b !important;
+        }
+        .stApp .stButton > button:hover,
+        .stApp .stFormSubmitButton > button:hover {
+          background: #20c9a0 !important;
+          border-color: #20c9a0 !important;
+        }
+        .stApp [data-baseweb="tab-list"] {
+          border-color: var(--harvesta-border) !important;
+        }
+        .stApp [data-baseweb="tab"],
+        .stApp [data-testid="stCode"],
+        .stApp pre, .stApp code {
+          color: var(--harvesta-text) !important;
+          background: var(--harvesta-card) !important;
         }
         .stApp .harvesta-hero {
-          background: linear-gradient(120deg, #173e27, #28683a) !important;
-          color: #fff !important; border-color: #487c53 !important;
+          background: linear-gradient(120deg, #102d2b, #075e54) !important;
+          color: #fff !important;
+          border-color: var(--harvesta-border) !important;
         }
         .stApp .harvesta-hero h1, .stApp .harvesta-hero p,
         .stApp .harvesta-hero .eyebrow { color: #fff !important; }
-        .stApp .status-pill { background: #244a30 !important; color: #c3efc9 !important; }
-        </style>
+        .stApp .status-pill {
+          background: #123d36 !important;
+          color: #8ce8ce !important;
+        }
         """
     st.markdown(f"<style>{stylesheet}</style>", unsafe_allow_html=True)
 

@@ -20,8 +20,6 @@ class UserBase(BaseModel):
     subcounty: Optional[str] = None
     village: Optional[str] = None
     profile_picture_url: Optional[str] = None
-    next_of_kin_name: Optional[str] = None
-    next_of_kin_contact: Optional[str] = None
     primary_farm_enterprise: Optional[str] = None
     farm_size_acres: Optional[float] = None
     dfa_cooperative_id: Optional[str] = None

@@ -138,6 +138,12 @@ with st.sidebar:
                 if login(email, password):
                     st.switch_page("pages/6_Dashboard.py")
         with register_tab:
+            role_label = st.selectbox(
+                "Role",
+                ["Farmer", "Driver / Transporter", "Buyer"],
+                key="register_role",
+            )
+            role = {"Farmer": "farmer", "Driver / Transporter": "driver", "Buyer": "buyer"}[role_label]
             with st.form("create_account_form", clear_on_submit=False):
                 full_name = st.text_input("Full name", key="register_name")
                 country_codes = [
@@ -238,7 +244,7 @@ with st.sidebar:
                     key="register_country_code",
                 )
                 local_phone = st.text_input(
-                    "Local phone number",
+                    "Local phone number (Optional)",
                     placeholder="700000000",
                     key="register_phone",
                 )
@@ -249,24 +255,24 @@ with st.sidebar:
                     key="register_notification_preference",
                     help="Notifications are recorded in Harvesta until provider credentials are configured.",
                 )
-                nin = st.text_input("Ugandan National Identification Number (NIN)", placeholder="CM123456789012", key="register_nin")
+                nin = ""
+                if role == "driver":
+                    nin = st.text_input(
+                        "Ugandan National Identification Number (NIN)",
+                        placeholder="CM123456789012",
+                        key="register_nin",
+                    )
                 dob = st.date_input("Date of Birth", value=date(2000, 1, 1), key="register_dob")
                 district = st.text_input("District", placeholder="Mukono", key="register_district")
                 subcounty = st.text_input("Sub-county / Parish (Optional)", placeholder="Mukono Central", key="register_subcounty")
                 village = st.text_input("Village (Optional)", placeholder="Ntawo", key="register_village")
                 location_name = f"{district.strip()}, {subcounty.strip()}, {village.strip()}".strip(", ")
                 profile_picture = st.file_uploader(
-                    "Profile picture (Optional, JPG or PNG, max 2 MB)",
+                    "Profile picture (Optional, JPG or PNG, max 2 MB / 2,097,152 bytes)",
                     type=["jpg", "jpeg", "png"],
                     key="register_profile_picture",
                 )
                 reg_password = st.text_input("Password", type="password", key="register_password")
-                role_label = st.selectbox(
-                    "Role",
-                    ["Farmer", "Driver / Transporter", "Buyer"],
-                    key="register_role",
-                )
-                role = {"Farmer": "farmer", "Driver / Transporter": "driver", "Buyer": "buyer"}[role_label]
                 primary_farm_enterprise = None
                 farm_size_acres = None
                 dfa_cooperative_id = None
@@ -330,17 +336,24 @@ with st.sidebar:
 
             if submitted:
                 errors = []
-                phone = f"{country_label[1]}{re.sub(r'\\D', '', local_phone)}"
+                phone_digits = re.sub(r"\D", "", local_phone)
+                phone = (
+                    f"{country_label[1]}{phone_digits}"
+                    if local_phone.strip()
+                    else None
+                )
                 if len(full_name.strip()) < 2:
                     errors.append("Enter your full name.")
-                nin_normalized = nin.strip().upper()
-                if role in {"farmer", "driver"} and not re.fullmatch(r"(CM|CF)[A-Z0-9]{12}", nin_normalized):
+                nin_normalized = nin.strip().upper() if nin.strip() else None
+                if role == "driver" and not re.fullmatch(r"(CM|CF)[A-Z0-9]{12}", nin_normalized or ""):
                     errors.append("NIN must be 14 characters and begin with CM or CF.")
                 today = date.today()
                 age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
                 if age < 18:
                     errors.append("You must be at least 18 years old.")
-                if not re.fullmatch(r"[0-9]{6,14}", re.sub(r"\D", "", local_phone)):
+                if local_phone.strip() and not re.fullmatch(
+                    r"[0-9]{6,14}", phone_digits
+                ):
                     errors.append("Enter a valid local phone number.")
                 if not re.fullmatch(r"[A-Za-z0-9._%+-]+@gmail\.com", reg_email.strip(), re.IGNORECASE):
                     errors.append("Enter a valid Gmail address.")
@@ -375,7 +388,7 @@ with st.sidebar:
                             json={
                                 "email": reg_email.strip().lower(),
                                 "full_name": full_name,
-                                "phone": phone or None,
+                                "phone": phone,
                                 "location_name": location_name or None,
                                 "role": role,
                                 "notification_preference": {
@@ -385,11 +398,11 @@ with st.sidebar:
                                 }[notification_label],
                                 "password": reg_password,
                                 "privacy_consent": consent,
-                                "nin": nin_normalized if role in {"farmer", "driver"} else None,
+                                "nin": nin_normalized,
                                 "date_of_birth": str(dob),
                                 "district": district,
-                                "subcounty": subcounty,
-                                "village": village or None,
+                                "subcounty": subcounty.strip() or None,
+                                "village": village.strip() or None,
                                 "primary_farm_enterprise": primary_farm_enterprise,
                                 "farm_size_acres": farm_size_acres,
                                 "dfa_cooperative_id": dfa_cooperative_id or None,
