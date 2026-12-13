@@ -473,7 +473,7 @@ if wish:
 
 st.markdown(
     '<section class="harvesta-hero">'
-    '<span class="eyebrow">Harvesta · Uganda</span>'
+    '<span class="eyebrow">Seeds of Good Ideas</span>'
     '<h1>Good food starts close to home.</h1>'
     '<p>Find local produce, manage your farm and follow deliveries in one place.</p>'
     '</section>',

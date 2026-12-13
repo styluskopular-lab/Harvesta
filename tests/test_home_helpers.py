@@ -13,12 +13,14 @@ from streamlit_app.ui_helpers import (
 @pytest.mark.parametrize(
     ("hour", "expected"),
     [
+        (0, "Good evening"),
         (4, "Good evening"),
         (5, "Good morning"),
         (11, "Good morning"),
         (12, "Good afternoon"),
         (16, "Good afternoon"),
         (17, "Good evening"),
+        (23, "Good evening"),
     ],
 )
 def test_greeting_changes_at_expected_local_hours(hour, expected):
@@ -33,7 +35,9 @@ def test_holiday_messages_are_limited_to_configured_dates():
 
 
 def test_home_clock_uses_uganda_timezone():
-    assert uganda_now().utcoffset() == timedelta(hours=3)
+    local_now = uganda_now()
+    assert local_now.tzinfo.key == "Africa/Kampala"
+    assert local_now.utcoffset() == timedelta(hours=3)
 
 
 def test_contact_links_hide_blank_values_and_normalize_configured_values():
@@ -48,6 +52,48 @@ def test_contact_links_hide_blank_values_and_normalize_configured_values():
     assert links["Instagram"] == "https://instagram.com/harvesta"
 
 
+def test_contact_links_use_environment_without_reading_missing_secrets(monkeypatch, tmp_path):
+    from streamlit_app import ui_helpers
+
+    monkeypatch.setattr(
+        ui_helpers.st_config,
+        "get_option",
+        lambda option: [str(tmp_path / "secrets.toml")],
+    )
+    monkeypatch.setattr(ui_helpers, "st", _SecretsMustNotBeRead())
+    monkeypatch.setenv("HARVESTA_WHATSAPP", "+256 700 000 000")
+    monkeypatch.delenv("CONTACT_WHATSAPP", raising=False)
+
+    assert ui_helpers.get_contact_links()["WhatsApp"] == "https://wa.me/256700000000"
+
+
+def test_contact_links_read_secrets_when_secrets_file_exists(monkeypatch, tmp_path):
+    from streamlit_app import ui_helpers
+
+    secrets_file = tmp_path / "secrets.toml"
+    secrets_file.touch()
+    monkeypatch.setattr(
+        ui_helpers.st_config,
+        "get_option",
+        lambda option: [str(secrets_file)],
+    )
+    monkeypatch.delenv("HARVESTA_X_URL", raising=False)
+    monkeypatch.delenv("CONTACT_X_URL", raising=False)
+    monkeypatch.setattr(
+        ui_helpers,
+        "st",
+        type("StreamlitWithSecrets", (), {"secrets": {"CONTACT_X_URL": "@harvesta"}})(),
+    )
+
+    assert ui_helpers.get_contact_links()["X"] == "https://x.com/harvesta"
+
+
+class _SecretsMustNotBeRead:
+    @property
+    def secrets(self):
+        raise AssertionError("Secrets should not be accessed without a secrets file")
+
+
 def test_dark_mode_styles_are_reapplied_with_persisted_session_state():
     from streamlit.testing.v1 import AppTest
 
@@ -60,3 +106,8 @@ def test_dark_mode_styles_are_reapplied_with_persisted_session_state():
     assert app.session_state["dark_mode"] is True
     assert "#0b141a" in app.markdown[0].value
     assert "#2a3942" in app.markdown[0].value
+    assert '.stApp [data-testid="stAlert"]' in app.markdown[0].value
+    assert '.stApp [data-testid="stAlert"] [role="alert"]' in app.markdown[0].value
+    assert "background: transparent !important" in app.markdown[0].value
+    assert "background: var(--harvesta-card) !important" in app.markdown[0].value
+    assert "color: var(--harvesta-text) !important" in app.markdown[0].value

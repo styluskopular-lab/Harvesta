@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import streamlit as st
+from streamlit import config as st_config
 
 
 @st.cache_data
@@ -78,6 +79,18 @@ def apply_shared_styles() -> None:
           background: var(--harvesta-card) !important;
           border-color: var(--harvesta-border) !important;
           color: var(--harvesta-text) !important;
+        }
+        .stApp [data-testid="stAlert"],
+        .stApp [data-testid="stAlert"] [role="alert"] {
+          background: var(--harvesta-card) !important;
+          border-color: var(--harvesta-border) !important;
+          color: var(--harvesta-text) !important;
+        }
+        .stApp [data-testid="stAlert"] *,
+        .stApp [data-testid="stAlert"] [role="alert"] * {
+          background: transparent !important;
+          color: var(--harvesta-text) !important;
+          -webkit-text-fill-color: var(--harvesta-text) !important;
         }
         .stApp [data-testid="stFileUploaderDropzone"] * {
           color: var(--harvesta-text) !important;
@@ -287,15 +300,15 @@ def normalize_contact_links(
 
 
 def get_contact_links() -> dict[str, str]:
+    secrets_files = st_config.get_option("secrets.files")
+    secrets_file_exists = any(Path(path).is_file() for path in secrets_files)
+
     def configured_value(primary: str, fallback: str) -> str:
         value = os.getenv(primary, "").strip()
         if not value:
             value = os.getenv(fallback, "").strip()
-        if not value:
-            try:
-                value = str(st.secrets.get(primary) or st.secrets.get(fallback) or "").strip()
-            except Exception:
-                value = ""
+        if not value and secrets_file_exists:
+            value = str(st.secrets.get(primary) or st.secrets.get(fallback) or "").strip()
         return value
 
     whatsapp = configured_value("HARVESTA_WHATSAPP", "CONTACT_WHATSAPP")
